@@ -59,6 +59,7 @@ router.delete('/:id', async (req, res) => {
 })
 
 // 📌 Editar categoría
+// 📌 Editar categoría
 router.put('/:id', async (req, res) => {
   const { nombre } = req.body
   if (!nombre) return res.status(400).json({ error: 'El nombre es obligatorio' })
@@ -77,6 +78,25 @@ router.put('/:id', async (req, res) => {
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Error al editar categoría' })
+  }
+})
+
+// 📌 Obtener una categoría por ID
+router.get('/:id', async (req, res) => {
+  const { id } = req.params
+  try {
+    const { data, error } = await supabase
+      .from('categorias')
+      .select('*')
+      .eq('id', id)
+      .single()
+
+    if (error) throw error
+
+    res.json(data)
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Error al obtener categoría' })
   }
 })
 

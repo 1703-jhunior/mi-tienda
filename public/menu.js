@@ -266,68 +266,151 @@ window.mostrarFormularioImagen = function(productoId) {
 };
 
 // Editar producto
+// Función para editar producto
 window.editarProducto = function(id) {
-  fetch(`/productos/${id}`)
-    .then(res => res.json())
-    .then(p => {
-      document.getElementById('contenido').innerHTML = `
-        <div class="container mt-4">
-          <h2>Editar Producto</h2>
-          <form id="formEditarProducto">
-            <div class="mb-3">
-              <label class="form-label">Nombre</label>
-              <input type="text" name="nombre" class="form-control" value="${p.nombre}" required>
-            </div>
-            <div class="mb-3">
-              <label class="form-label">Precio</label>
-              <input type="number" name="precio" class="form-control" step="0.01" value="${p.precio}" required>
-            </div>
-            <div class="mb-3">
-              <label class="form-label">Categoría</label>
-              <input type="text" name="categoria" class="form-control" value="${p.categoria}" required>
-            </div>
-            <div class="mb-3">
-              <label class="form-label">Imagen (URL)</label>
-              <input type="url" name="imagen" class="form-control" value="${p.imagen}" required>
-            </div>
-            <button type="submit" class="btn btn-warning">Guardar cambios</button>
-            <button type="button" class="btn btn-secondary ms-2" onclick="mostrarProductos()">Cancelar</button>
-          </form>
-        </div>
-      `;
-      document.getElementById('formEditarProducto').onsubmit = function(e) {
-        e.preventDefault();
-        const datos = Object.fromEntries(new FormData(e.target));
-        fetch(`/productos/${id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(datos)
-        })
-        .then(res => res.json())
-        .then(() => mostrarProductos());
-      };
-    });
+  Promise.all([
+    fetch(`/productos/${id}`).then(res => res.json()),
+    fetch('/categorias').then(res => res.json())
+  ])
+  .then(([producto, categorias]) => {
+    document.getElementById('contenido').innerHTML = `
+      <div class="container mt-4">
+        <h2>Editar Producto</h2>
+        <form id="formEditarProducto">
+          <div class="mb-3">
+            <label class="form-label">Nombre</label>
+            <input type="text" id="nombreProducto" name="nombre" 
+                   class="form-control" value="${producto.nombre}" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Precio</label>
+            <input type="number" id="precioProducto" name="precio" 
+                   class="form-control" value="${producto.precio}" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Imagen (URL)</label>
+            <input type="text" id="imagenProducto" name="imagen_url" 
+                   class="form-control" value="${producto.imagen_url || ''}" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Categoría</label>
+            <select id="categoriaProducto" name="categoria_id" class="form-select" required>
+              ${categorias.map(cat => `
+                <option value="${cat.id}" ${cat.id === producto.categoria_id ? "selected" : ""}>
+                  ${cat.nombre}
+                </option>
+              `).join("")}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-warning">Guardar cambios</button>
+          <button type="button" class="btn btn-secondary ms-2" onclick="mostrarProductos()">Cancelar</button>
+        </form>
+      </div>
+    `;
+
+    // Evento submit
+    document.getElementById('formEditarProducto').onsubmit = function(e) {
+      e.preventDefault();
+
+      const nombre = document.getElementById('nombreProducto').value.trim();
+      const precio = parseFloat(document.getElementById('precioProducto').value);
+      const imagen_url = document.getElementById('imagenProducto').value.trim();
+      const categoria_id = document.getElementById('categoriaProducto').value;
+
+      fetch(`/productos/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre, precio, categoria_id, imagen_url })
+      })
+      .then(res => {
+        if (!res.ok) throw new Error("Error al actualizar producto");
+        return res.json();
+      })
+      .then(() => {
+        alert("Producto actualizado con éxito ✅");
+        mostrarProductos();
+      })
+      .catch(err => console.error("Error:", err));
+    };
+  })
+  .catch(err => console.error("Error cargando datos:", err));
 };
 
 // Mostrar categorías
 function mostrarCategorias() {
   fetch('/categorias')
     .then(res => res.json())
-    .then(data => {
-      document.getElementById('contenido').innerHTML = `
+    .then(categorias => {
+      let html = `
         <div class="container mt-4">
           <h2>Categorías</h2>
           <ul class="list-group">
-            ${data.map(c => `
-              <li class="list-group-item d-flex justify-content-between align-items-center">
-                ${c.nombre}
-              </li>
-            `).join('')}
-          </ul>
-        </div>
       `;
+
+      categorias.forEach(cat => {
+        html += `
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            ${cat.nombre}
+            <div>
+              <button class="btn btn-sm btn-warning me-2" onclick="editarCategoria(${cat.id})">
+                ✏️
+              </button>
+              <button class="btn btn-sm btn-danger" onclick="eliminarCategoria(${cat.id})">
+                🗑️
+              </button>
+            </div>
+          </li>
+        `;
+      });
+
+      html += `</ul></div>`;
+      document.getElementById('contenido').innerHTML = html;
     });
 }
+
+// Editar categoría
+window.editarCategoria = function(id) {
+  fetch(`/categorias/${id}`)
+    .then(res => res.json())
+    .then(categoria => {
+      document.getElementById('contenido').innerHTML = `
+        <div class="container mt-4">
+          <h2>Editar Categoría</h2>
+          <form id="formEditarCategoria">
+            <div class="mb-3">
+              <label class="form-label">Nombre de la categoría</label>
+              <input type="text" id="nombreCategoria" name="nombre" class="form-control" 
+                     value="${categoria.nombre}" required>
+            </div>
+            <button type="submit" class="btn btn-warning">Guardar cambios</button>
+            <button type="button" class="btn btn-secondary ms-2" onclick="mostrarCategorias()">Cancelar</button>
+          </form>
+        </div>
+      `;
+
+      // Evento para enviar actualización
+      document.getElementById('formEditarCategoria').onsubmit = function(e) {
+        e.preventDefault();
+
+        const nuevoNombre = document.getElementById('nombreCategoria').value.trim();
+
+        fetch(`/categorias/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nombre: nuevoNombre })
+        })
+        .then(res => {
+          if (!res.ok) throw new Error("Error al actualizar");
+          return res.json();
+        })
+        .then(() => {
+          alert("Categoría actualizada con éxito ✅");
+          mostrarCategorias();
+        })
+        .catch(err => console.error("Error:", err));
+      };
+    });
+};
 
 window.eliminarCategoria = function(id) {
   if (!usuarioLogueado) return;

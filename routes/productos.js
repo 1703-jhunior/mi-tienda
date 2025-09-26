@@ -102,62 +102,31 @@ router.delete('/:id', async (req, res) => {
 })
 
 // ✅ Editar producto por ID
+// 📌 Editar producto
 router.put('/:id', async (req, res) => {
-  const { nombre, precio, categoria, imagen } = req.body
-  try {
-    // Buscar o crear categoría
-    let { data: catRows, error: catError } = await supabase
-      .from('categorias')
-      .select('id')
-      .eq('nombre', categoria)
-      .maybeSingle()
+  const { nombre, precio, categoria_id, imagen_url } = req.body;
 
-    if (catError) throw catError
-
-    let categoria_id
-    if (!catRows) {
-      const { data: newCat, error: newCatError } = await supabase
-        .from('categorias')
-        .insert([{ nombre: categoria }])
-        .select('id')
-        .single()
-      if (newCatError) throw newCatError
-      categoria_id = newCat.id
-    } else {
-      categoria_id = catRows.id
-    }
-
-    // Actualizar producto
-    const { error: prodError } = await supabase
-      .from('productos')
-      .update({ nombre, precio, categoria_id })
-      .eq('id', req.params.id)
-    if (prodError) throw prodError
-
-    // Actualizar imagen principal (sobreescribir la primera)
-    const { data: imgs, error: imgsError } = await supabase
-      .from('imagenes_productos')
-      .select('id')
-      .eq('producto_id', req.params.id)
-      .limit(1)
-    if (imgsError) throw imgsError
-
-    if (imgs.length > 0) {
-      const { error: imgUpdateError } = await supabase
-        .from('imagenes_productos')
-        .update({ url: imagen })
-        .eq('id', imgs[0].id)
-      if (imgUpdateError) throw imgUpdateError
-    } else {
-      await supabase.from('imagenes_productos').insert([{ url: imagen, producto_id: req.params.id }])
-    }
-
-    res.json({ ok: true })
-  } catch (err) {
-    console.error(err)
-    res.status(500).json({ error: 'Error al editar producto' })
+  if (!nombre || !precio || !categoria_id || !imagen_url) {
+    return res.status(400).json({ error: 'Todos los campos son obligatorios' });
   }
-})
+
+  try {
+    const { data, error } = await supabase
+      .from('productos')
+      .update({ nombre, precio, categoria_id, imagen_url })
+      .eq('id', req.params.id)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    res.json(data);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error al editar producto' });
+  }
+});
+
 
 // ✅ Obtener un producto por ID
 router.get('/:id', async (req, res) => {
