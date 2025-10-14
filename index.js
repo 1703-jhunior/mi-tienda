@@ -19,8 +19,16 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Middleware para permitir solo la IP 45.232.149.146
 app.use((req, res, next) => {
   const allowedIp = '45.232.149.146';
-  const clientIp = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
-  if (!clientIp.includes(allowedIp)) {
+  let clientIp = req.headers['x-forwarded-for'] || req.connection.remoteAddress || '';
+  // Si hay múltiples IPs (por proxy), toma la primera
+  if (clientIp.includes(',')) {
+    clientIp = clientIp.split(',')[0].trim();
+  }
+  // Elimina prefijos IPv6 si existen
+  if (clientIp.startsWith('::ffff:')) {
+    clientIp = clientIp.replace('::ffff:', '');
+  }
+  if (clientIp !== allowedIp) {
     return res.status(403).json({ error: 'Acceso denegado: IP no autorizada.' });
   }
   next();
