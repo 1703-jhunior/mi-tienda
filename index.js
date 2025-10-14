@@ -1,0 +1,61 @@
+// index.js
+const express = require('express');
+const bodyParser = require('body-parser');
+const cors = require('cors');
+const path = require('path');
+const swaggerUi = require('swagger-ui-express');
+const swaggerJsdoc = require('swagger-jsdoc');
+
+const app = express();
+const PORT = 3000;
+
+// ======= Middlewares =======
+app.use(cors({
+  origin: 'http://45.232.149.146',
+}));
+app.use(bodyParser.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+// ======= Configuración de Swagger =======
+const swaggerOptions = {
+  definition: {
+    openapi: '3.0.0',
+    info: {
+      title: 'API de Tienda',
+      version: '1.0.0',
+      description: 'Documentación de la API para la tienda con categorías, productos, imágenes y autenticación',
+    },
+    servers: [
+      {
+        url: `http://localhost:${PORT}`,
+        description: 'Servidor local',
+      },
+    ],
+  },
+  apis: ['./routes/*.js'], // 👈 Aquí Swagger busca las anotaciones
+};
+
+const swaggerDocs = swaggerJsdoc(swaggerOptions);
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocs));
+
+// ======= Rutas API =======
+const categoriasRoutes = require('./routes/categorias');
+const productosRoutes = require('./routes/productos');
+const imagenesRoutes  = require('./routes/imagenes');
+const authRoutes = require('./routes/auth');
+
+app.use('/categorias', categoriasRoutes);
+app.use('/productos', productosRoutes);
+app.use('/imagenes', imagenesRoutes);
+app.use('/auth', authRoutes);
+
+// ======= Ruta raíz =======
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+// ======= Iniciar servidor =======
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`🚀 Servidor corriendo en http://0.0.0.0:${PORT}`);
+  console.log(`📘 Documentación Swagger en http://0.0.0.0:${PORT}/api-docs`);
+});
