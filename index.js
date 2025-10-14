@@ -16,6 +16,16 @@ app.use(cors({
 app.use(bodyParser.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Middleware para permitir solo la IP 45.232.149.146
+app.use((req, res, next) => {
+  const allowedIp = '45.232.149.146';
+  const clientIp = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
+  if (!clientIp.includes(allowedIp)) {
+    return res.status(403).json({ error: 'Acceso denegado: IP no autorizada.' });
+  }
+  next();
+});
+
 // ======= Configuración de Swagger =======
 const swaggerOptions = {
   definition: {
